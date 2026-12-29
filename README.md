@@ -98,6 +98,8 @@ out/VirtualUsb.apk           本地构建产物（可选）
 
 ## 版本
 
+- v1.9：横屏时内容延伸进刘海/挖孔区域，不再出现黑边。
+
 - v1.8：改用标准 Gradle 工程与正式发布签名（vud-release.jks），GitHub Actions 自动构建发布。
 
 - v1.7：屏幕旋转跟随系统；透明状态栏与沉浸导航条；应用内检查 GitHub 更新并下载安装；修复启动闪退（透明状态栏初始化改到 setContentView 之后）。
