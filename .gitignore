@@ -1,0 +1,6 @@
+build/
+*.log
+.gradle/
+local.properties
+*.iml
+.idea/

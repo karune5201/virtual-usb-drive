@@ -1,0 +1,77 @@
+# 虚拟U盘（独立 App）
+
+从「玩机助手」(com.time.tools) 中拆出来的虚拟U盘功能，做成独立 APK。
+
+## 功能
+
+- **虚拟U盘**：把 `/sdcard` 上的 `.img` 镜像通过 USB `mass_storage` 功能模拟成 U 盘/移动硬盘，插到电脑上可见，可读写/只读切换。
+- **本地挂载**：把 `.img` 镜像挂载到 `/mnt/TimeVUD`，手机上直接读写镜像内容。
+- **生成镜像**：一键创建 1–64 GB 的稀疏镜像文件（默认 1 GB），可选 exFAT / FAT32 / 不格式化。
+- **记住镜像**：自动记录上次选择的镜像路径，下次打开直接带出，不用重新选择；文件被删除时自动清除记录。
+- **界面**：Material Design 3 风格，支持深色模式（跟随系统 / 浅色 / 深色），手机与平板双栏布局，竖屏横屏自动旋转。
+- **状态与日志**：显示运行状态、当前镜像、读写模式，并实时输出脚本日志（旋转/重建界面不丢失）。
+
+## 使用
+
+1. 安装 `out/虚拟U盘.apk`（Android 8.0+，需要 Root）。
+2. 首次启动在 Magisk / KernelSU 中授权 Root。
+3. 「选择镜像」挑一个已有的 `.img`，或直接在「生成新镜像」里创建。
+4. 勾选「启用虚拟U盘」，USB 连电脑即可看到 U 盘；关闭时自动恢复原 MTP 连接。
+5. 勾选「挂载镜像到 /mnt/TimeVUD」可在本机读写同一镜像（与虚拟U盘可同时开启）。
+
+## 实现原理
+
+与原版一致，操作 configfs USB gadget（`/config/usb_gadget/g1`）：
+
+- 在 `configs/b.1` 下删除现有功能软链，`ln -s functions/mass_storage.0`；
+- 写 `functions/mass_storage.0/lun.0/{file,ro,cdrom,removable,nofua,inquiry_string}`；
+- `resetprop sys.usb.config mtp` / `sys.usb.state mtp` 后重绑 UDC（`echo '' > UDC; echo $sys.usb.controller > UDC`）；
+- 关闭时清空 `lun.0/file` 并恢复原来的功能链接（MTP 等）后重新绑定 UDC；
+- 本地挂载：`nsenter --mount=/proc/1/ns/mnt -- mount -o rw IMG /mnt/TimeVUD`，状态记在 `sys.TimeVUD.MountFlag`；
+- 生成镜像：`truncate -s NG` + `mkfs.exfat` / `mkfs.vfat -F 32`。
+
+脚本和二进制（busybox / mkfs.exfat / resetprop）随 APK 打包，启动时解压到应用私有目录，再复制到 `/data/local/tmp/TimeVUD/bin` 由 root 执行。
+
+## 目录结构
+
+```
+app/src/main/
+  AndroidManifest.xml
+  java/com/vud/standalone/
+    MainActivity.java        主界面
+    FilePickerActivity.java  镜像文件选择器
+    VudManager.java          解压资源、拼装并执行脚本
+    RootShell.java           su 执行与输出收集
+    MdSwitch.java            自绘 MD3 开关
+    ThemePrefs.java          深色模式偏好与配置包装
+    VudApp.java              崩溃日志记录
+  assets/scripts/            lib.sh status.sh create_img.sh mount_img.sh vud.sh
+  assets/bin/                busybox mkfs.exfat resetprop（arm64）
+  res/layout/                activity_main.xml（手机） / layout-sw600dp（平板） / activity_file_picker.xml / item_file.xml
+  res/values/ values-night/  MD3 浅色/深色调色板与样式
+build-apk.sh                 不依赖 Gradle 的构建脚本
+out/VirtualUsb.apk           构建产物（out/虚拟U盘.apk 同名副本）
+```
+
+## 构建
+
+```bash
+./build-apk.sh
+```
+
+依赖：`aapt2`/`zipalign`（arm64，`/usr/lib/android-sdk/build-tools/debian`）、`d8`/`apksigner`（`/opt/andsdk/build-tools/35.0.0`）、API 34 的 `android.jar`（`/root/dsh-apk/p34/android-34/android.jar`，旧版 aapt2 读不了 API 36 的 resources.arsc）。
+
+## 版本
+
+- v1.6：默认镜像大小改为 1 GB；记录上次选择的镜像文件。
+- v1.5：新增夜间模式；恢复竖屏与自动旋转。
+- v1.4：MD3 开关、镜像大小新增 1 GB 选项、日志旋转不丢失。
+- v1.3：Material Design 3 重做界面，新增平板双栏布局。
+- v1.0：从玩机助手拆出的初始独立版本。
+
+## 备注
+
+- 需要设备内核支持 USB gadget 的 `mass_storage` 功能；部分机型可能需要在开发者选项里把 USB 模式设为「USB 网络共享/MTP」等以触发 gadget 重新枚举。
+- 生成的镜像为稀疏文件，实际占用空间随写入增长。
+- 本 App 仅封装了原玩机助手的脚本逻辑，行为与原版一致（额外补了关闭时恢复 MTP 功能链接的处理）。
+- 签名使用仓库内 `debug.keystore`（debug 签名），升级安装请保持同一签名。
