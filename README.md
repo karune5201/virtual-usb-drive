@@ -55,19 +55,50 @@ app/src/main/
   assets/bin/                busybox mkfs.exfat resetprop（arm64）
   res/layout/                activity_main.xml（手机） / layout-sw600dp（平板） / activity_file_picker.xml / item_file.xml
   res/values/ values-night/  MD3 浅色/深色调色板与样式
-build-apk.sh                 不依赖 Gradle 的构建脚本
-out/VirtualUsb.apk           构建产物（out/虚拟U盘.apk 同名副本）
+build.gradle / settings.gradle / gradlew   Gradle 标准工程
+app/build.gradle              模块配置（版本号、签名、SDK 版本）
+.github/workflows/build.yml   GitHub Actions：打 tag 自动构建并发布 Release
+out/VirtualUsb.apk           本地构建产物（可选）
 ```
 
 ## 构建
 
+标准 Gradle 工程，Android Studio 直接打开，或命令行：
+
 ```bash
-./build-apk.sh
+# 本地：把签名信息放在仓库根目录 keystore.properties（不入库，已在 .gitignore）
+#   storeFile=/绝对路径/vud-release.jks
+#   storePassword=***
+#   keyAlias=vud
+#   keyPassword=***
+./gradlew assembleRelease
+# 产物：app/build/outputs/apk/release/app-release.apk
 ```
 
-依赖：`aapt2`/`zipalign`（arm64，`/usr/lib/android-sdk/build-tools/debian`）、`d8`/`apksigner`（`/opt/andsdk/build-tools/35.0.0`）、API 34 的 `android.jar`（`/root/dsh-apk/p34/android-34/android.jar`；本机 arm64 版 aapt2 2.19 读不了 API 36 的 resources.arsc，报 `Entry offset ... points outside the Type's boundaries`，API 34 的可以正常加载）。
+环境要求：JDK 17+、Android SDK（`platforms;android-35`、`build-tools;35.0.0`，`ANDROID_HOME` 指向 SDK 根目录）。
+
+### GitHub Actions 自动构建
+
+`.github/workflows/build.yml`：推 `v*` tag 或手动 `workflow_dispatch` 触发，runner 为 `ubuntu-latest`。
+
+仓库 Secrets 需配置：
+
+| Secret | 内容 |
+|---|---|
+| `KEYSTORE_BASE64` | `base64 -w0 vud-release.jks` 的输出 |
+| `KEYSTORE_PASSWORD` | keystore 口令 |
+| `KEY_ALIAS` | `vud` |
+| `KEY_PASSWORD` | key 口令 |
+
+打 tag 会同时创建 GitHub Release 并上传 `VirtualUsb-<tag>.apk`。
+
+### 签名
+
+正式发布使用 `vud-release.jks`（RSA 4096，有效期 30 年），证书 SHA-256：`42:42:FE:1D:1A:F5:39:41:35:A4:07:92:64:5A:23:DD:C3:62:84:90:98:C4:5E:24:88:CC:70:F3:D7:A7:9A:63`。该 keystore 与口令不在仓库内（本机存放在 `../vud-signing/`，CI 用 Secrets）。换签名后旧版本（debug 签名的 v1.7 及更早）无法覆盖安装，需先卸载。
 
 ## 版本
+
+- v1.8：改用标准 Gradle 工程与正式发布签名（vud-release.jks），GitHub Actions 自动构建发布。
 
 - v1.7：屏幕旋转跟随系统；透明状态栏与沉浸导航条；应用内检查 GitHub 更新并下载安装；修复启动闪退（透明状态栏初始化改到 setContentView 之后）。
 - v1.6：默认镜像大小改为 1 GB；记录上次选择的镜像文件。
@@ -81,5 +112,4 @@ out/VirtualUsb.apk           构建产物（out/虚拟U盘.apk 同名副本）
 - 需要设备内核支持 USB gadget 的 `mass_storage` 功能；部分机型可能需要在开发者选项里把 USB 模式设为「USB 网络共享/MTP」等以触发 gadget 重新枚举。
 - 生成的镜像为稀疏文件，实际占用空间随写入增长。
 - 本 App 仅封装了原玩机助手的脚本逻辑，行为与原版一致（额外补了关闭时恢复 MTP 功能链接的处理）。
-- 签名使用仓库内 `debug.keystore`（debug 签名），升级安装请保持同一签名。
 - 应用内更新读取本仓库的 GitHub Release（`releases/latest`），取其中第一个 `.apk` 附件下载安装；需要联网，首次安装更新需允许「安装未知应用」。

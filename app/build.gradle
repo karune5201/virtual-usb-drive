@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 签名信息优先读环境变量（GitHub Actions 用 Secrets），其次读仓库根目录的 keystore.properties
+def ksProps = new Properties()
+def ksFile = rootProject.file('keystore.properties')
+if (ksFile.exists()) {
+    ksFile.withInputStream { ksProps.load(it) }
+}
+def ks = { String key, String env -> System.getenv(env) ?: ksProps.getProperty(key) }
+
+android {
+    namespace 'com.vud.standalone'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.vud.standalone'
+        minSdk 26
+        targetSdk 28
+        versionCode 10
+        versionName '1.8'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(ks('storeFile', 'RELEASE_STORE_FILE') ?: 'release.jks')
+            storePassword ks('storePassword', 'RELEASE_STORE_PASSWORD')
+            keyAlias ks('keyAlias', 'RELEASE_KEY_ALIAS')
+            keyPassword ks('keyPassword', 'RELEASE_KEY_PASSWORD')
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
