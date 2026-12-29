@@ -65,7 +65,7 @@ out/VirtualUsb.apk           构建产物（out/虚拟U盘.apk 同名副本）
 ./build-apk.sh
 ```
 
-依赖：`aapt2`/`zipalign`（arm64，`/usr/lib/android-sdk/build-tools/debian`）、`d8`/`apksigner`（`/opt/andsdk/build-tools/35.0.0`）、API 34 的 `android.jar`（`/root/dsh-apk/p34/android-34/android.jar`，旧版 aapt2 读不了 API 36 的 resources.arsc）。
+依赖：`aapt2`/`zipalign`（arm64，`/usr/lib/android-sdk/build-tools/debian`）、`d8`/`apksigner`（`/opt/andsdk/build-tools/35.0.0`）、API 34 的 `android.jar`（`/root/dsh-apk/p34/android-34/android.jar`；本机 arm64 版 aapt2 2.19 读不了 API 36 的 resources.arsc，报 `Entry offset ... points outside the Type's boundaries`，API 34 的可以正常加载）。
 
 ## 版本
 

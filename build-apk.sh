@@ -11,7 +11,8 @@ out="$here/out"
 NATIVE_BT="${NATIVE_BT:-/usr/lib/android-sdk/build-tools/debian}"
 JAVA_BT="${JAVA_BT:-/opt/andsdk/build-tools/35.0.0}"
 
-# 这套 arm64 的 aapt2 (2.19) 读不了 API 30+ 的 resources.arsc，
+# 这套 arm64 的 aapt2 (2.19) 读不了新版 platform jar（如 API 36）的 resources.arsc
+# （报 Entry offset ... points outside the Type's boundaries），
 # 所以优先使用 API 34 的 platform jar（实测可被该 aapt2 正常加载）。
 ANDROID_JAR="${ANDROID_JAR:-}"
 if [[ -z "$ANDROID_JAR" ]]; then
