@@ -69,8 +69,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.apply(this);
         setContentView(R.layout.activity_main);
+        // 必须在 setContentView 之后：Android 11-14 的 PhoneWindow.getInsetsController()
+        // 直接访问 mDecor，decor 未创建时会 NPE。
+        EdgeToEdge.apply(this);
         EdgeToEdge.applyInsets(findViewById(R.id.root));
 
         colorDanger = getColor(R.color.error);
