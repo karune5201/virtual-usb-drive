@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/surface"
@@ -33,6 +34,15 @@
                 android:layout_marginTop="2dp"
                 android:text="USB 模拟存储 · 镜像挂载" />
         </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btn_update"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="检查更新"
+            android:src="@drawable/ic_update"
+            android:tint="@color/onSurfaceVariant" />
 
         <ImageButton
             android:id="@+id/btn_theme"

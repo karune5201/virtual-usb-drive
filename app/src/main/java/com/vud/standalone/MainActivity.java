@@ -6,13 +6,19 @@ import android.content.DialogInterface;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
@@ -48,7 +54,9 @@ public class MainActivity extends Activity {
     private RadioButton rbRw, rbRo;
     private RadioGroup rgSize, rgFs;
     private Button btnCreate, btnPick, btnToggle;
-    private ImageButton btnTheme;
+    private ImageButton btnTheme, btnUpdate;
+    private boolean checkingUpdate = false;
+    private boolean pendingInstall = false;
 
     private boolean busy = false;
     private String currentImg = "";
@@ -61,7 +69,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.apply(this);
         setContentView(R.layout.activity_main);
+        EdgeToEdge.applyInsets(findViewById(R.id.root));
 
         colorDanger = getColor(R.color.error);
         colorSuccess = getColor(R.color.success);
@@ -90,6 +100,7 @@ public class MainActivity extends Activity {
         btnRefresh = (TextView) findViewById(R.id.btn_refresh);
         btnToggle = (Button) findViewById(R.id.btn_toggle);
         btnTheme = (ImageButton) findViewById(R.id.btn_theme);
+        btnUpdate = (ImageButton) findViewById(R.id.btn_update);
 
         if (savedInstanceState != null) {
             String savedLog = savedInstanceState.getString(KEY_LOG, "");
@@ -152,6 +163,12 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 showThemeDialog();
+            }
+        });
+        btnUpdate.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                checkUpdate();
             }
         });
         btnPick.setOnClickListener(new View.OnClickListener() {
@@ -256,6 +273,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (pendingInstall) {
+            if (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) {
+                pendingInstall = false;
+                File apk = new File(getFilesDir(), ApkProvider.APK_NAME);
+                if (apk.exists()) installApk(apk);
+            }
+        }
         if (manager != null) refreshStatus();
     }
 
@@ -486,6 +510,177 @@ public class MainActivity extends Activity {
 
     private void toast(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    private void checkUpdate() {
+        if (checkingUpdate) return;
+        checkingUpdate = true;
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("检查更新")
+                .setMessage("正在获取最新版本信息…")
+                .setNegativeButton("取消", null)
+                .show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                UpdateChecker.Info info = null;
+                String err = null;
+                try {
+                    info = UpdateChecker.fetchLatest();
+                } catch (Exception e) {
+                    err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                }
+                final UpdateChecker.Info finfo = info;
+                final String ferr = err;
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        checkingUpdate = false;
+                        if (dlg.isShowing()) dlg.dismiss();
+                        if (finfo == null) {
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("检查更新失败")
+                                    .setMessage("无法连接 GitHub：\n" + ferr)
+                                    .setPositiveButton("确定", null)
+                                    .show();
+                            return;
+                        }
+                        String cur = UpdateChecker.currentVersion(MainActivity.this);
+                        if (!UpdateChecker.isNewer(finfo.version, cur)) {
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("已是最新版本")
+                                    .setMessage("当前版本 v" + cur + "，已是最新。")
+                                    .setPositiveButton("确定", null)
+                                    .show();
+                            return;
+                        }
+                        String msg = "当前版本：v" + cur + "\n最新版本：v" + finfo.version;
+                        if (!TextUtils.isEmpty(finfo.notes)) msg += "\n\n" + finfo.notes.trim();
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("发现新版本 v" + finfo.version)
+                                .setMessage(msg)
+                                .setNegativeButton("取消", null)
+                                .setPositiveButton("下载并安装", new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface d, int w) {
+                                        downloadUpdate(finfo);
+                                    }
+                                })
+                                .show();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void downloadUpdate(final UpdateChecker.Info info) {
+        if (TextUtils.isEmpty(info.apkUrl)) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(info.htmlUrl)));
+            } catch (Exception e) {
+                toast("无法打开浏览器");
+            }
+            return;
+        }
+        final File dest = new File(getFilesDir(), ApkProvider.APK_NAME);
+        final ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(pad, pad, pad, pad);
+        box.addView(bar, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("正在下载 v" + info.version)
+                .setView(box)
+                .setNegativeButton("取消", null)
+                .setCancelable(true)
+                .show();
+        final boolean[] canceled = {false};
+        final boolean[] finished = {false};
+        dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                if (!finished[0]) canceled[0] = true;
+            }
+        });
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    UpdateChecker.download(info.apkUrl, dest, new UpdateChecker.Callback() {
+                        @Override
+                        public void onProgress(final int percent) {
+                            handler.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    bar.setProgress(percent);
+                                }
+                            });
+                        }
+
+                        @Override
+                        public boolean isCanceled() {
+                            return canceled[0];
+                        }
+                    });
+                    handler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            finished[0] = true;
+                            if (dlg.isShowing()) dlg.dismiss();
+                            installApk(dest);
+                        }
+                    });
+                } catch (Exception e) {
+                    handler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            finished[0] = true;
+                            if (dlg.isShowing()) dlg.dismiss();
+                            if (!canceled[0]) toast("下载失败: " + e.getMessage());
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void installApk(final File apk) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            pendingInstall = true;
+            new AlertDialog.Builder(this)
+                    .setTitle("需要安装权限")
+                    .setMessage("请在接下来的设置页中允许本应用「安装未知应用」，返回后会自动继续安装。")
+                    .setPositiveButton("去设置", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int w) {
+                            try {
+                                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:" + getPackageName()));
+                                startActivity(i);
+                            } catch (Exception e) {
+                                toast("无法打开设置页，请手动开启「安装未知应用」");
+                            }
+                        }
+                    })
+                    .setNegativeButton("取消", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int w) {
+                            pendingInstall = false;
+                        }
+                    })
+                    .show();
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(ApkProvider.apkUri(), "application/vnd.android.package-archive");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            toast("无法启动安装程序: " + e.getMessage());
+        }
     }
 
     private void saveLastImg(String path) {

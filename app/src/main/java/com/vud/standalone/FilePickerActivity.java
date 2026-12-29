@@ -109,7 +109,9 @@ public class FilePickerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.apply(this);
         setContentView(R.layout.activity_file_picker);
+        EdgeToEdge.applyInsets(findViewById(R.id.root));
 
         tvPath = (TextView) findViewById(R.id.tv_path);
         tvEmpty = (TextView) findViewById(R.id.tv_empty);

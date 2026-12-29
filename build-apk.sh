@@ -33,8 +33,8 @@ command -v keytool >/dev/null || { echo "缺少 keytool" >&2; exit 1; }
 
 MIN_SDK=26
 TARGET_SDK=28
-VERSION_CODE=7
-VERSION_NAME="1.6"
+VERSION_CODE=8
+VERSION_NAME="1.7"
 PKG="com.vud.standalone"
 
 rm -rf "$build" && mkdir -p "$build/res" "$build/gen" "$build/classes" "$build/dex" "$build/stage" "$out"

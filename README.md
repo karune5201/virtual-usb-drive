@@ -8,7 +8,9 @@
 - **本地挂载**：把 `.img` 镜像挂载到 `/mnt/TimeVUD`，手机上直接读写镜像内容。
 - **生成镜像**：一键创建 1–64 GB 的稀疏镜像文件（默认 1 GB），可选 exFAT / FAT32 / 不格式化。
 - **记住镜像**：自动记录上次选择的镜像路径，下次打开直接带出，不用重新选择；文件被删除时自动清除记录。
-- **界面**：Material Design 3 风格，支持深色模式（跟随系统 / 浅色 / 深色），手机与平板双栏布局，竖屏横屏自动旋转。
+- **界面**：Material Design 3 风格，支持深色模式（跟随系统 / 浅色 / 深色），手机与平板双栏布局；屏幕旋转跟随系统自动旋转开关。
+- **透明状态栏 / 沉浸导航条**：状态栏和手势导航栏（小白条）透明，内容延伸到系统栏下方，图标深浅随主题切换。
+- **应用内更新**：顶部下载按钮检查 GitHub 最新 Release，有新版本时显示更新说明并直接下载、调起系统安装。
 - **状态与日志**：显示运行状态、当前镜像、读写模式，并实时输出脚本日志（旋转/重建界面不丢失）。
 
 ## 使用
@@ -44,6 +46,10 @@ app/src/main/
     RootShell.java           su 执行与输出收集
     MdSwitch.java            自绘 MD3 开关
     ThemePrefs.java          深色模式偏好与配置包装
+    EdgeToEdge.java          透明状态栏/沉浸导航栏与系统栏内边距
+    EdgeToEdge30.java        Android 11+ 系统栏外观
+    UpdateChecker.java       GitHub Release 检查与 APK 下载
+    ApkProvider.java         只读暴露 update.apk 给系统安装器
     VudApp.java              崩溃日志记录
   assets/scripts/            lib.sh status.sh create_img.sh mount_img.sh vud.sh
   assets/bin/                busybox mkfs.exfat resetprop（arm64）
@@ -63,6 +69,7 @@ out/VirtualUsb.apk           构建产物（out/虚拟U盘.apk 同名副本）
 
 ## 版本
 
+- v1.7：屏幕旋转跟随系统；透明状态栏与沉浸导航条；应用内检查 GitHub 更新并下载安装。
 - v1.6：默认镜像大小改为 1 GB；记录上次选择的镜像文件。
 - v1.5：新增夜间模式；恢复竖屏与自动旋转。
 - v1.4：MD3 开关、镜像大小新增 1 GB 选项、日志旋转不丢失。
@@ -75,3 +82,4 @@ out/VirtualUsb.apk           构建产物（out/虚拟U盘.apk 同名副本）
 - 生成的镜像为稀疏文件，实际占用空间随写入增长。
 - 本 App 仅封装了原玩机助手的脚本逻辑，行为与原版一致（额外补了关闭时恢复 MTP 功能链接的处理）。
 - 签名使用仓库内 `debug.keystore`（debug 签名），升级安装请保持同一签名。
+- 应用内更新读取本仓库的 GitHub Release（`releases/latest`），取其中第一个 `.apk` 附件下载安装；需要联网，首次安装更新需允许「安装未知应用」。
